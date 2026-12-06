@@ -11,6 +11,12 @@
 <meta property="og:description" content="Wybierz rok i miejsce urodzenia i zobacz, na ile historia gospodarcza Polski sprzyjała awansowi.">
 <meta property="og:url" content="https://pokolenia.roszakrafal.pl/">
 <meta property="og:locale" content="pl_PL">
+<meta property="og:site_name" content="Los rocznika">
+<meta property="og:image" content="https://pokolenia.roszakrafal.pl/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Los rocznika: jakie szanse awansu miał twój rocznik? Mapa indeksu szans według regionu i dekady urodzenia, Polska 1900–2010.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#a3132b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23a3132b'/%3E%3Crect x='6' y='18' width='4' height='8' rx='1' fill='%23fff'/%3E%3Crect x='14' y='12' width='4' height='14' rx='1' fill='%23fff'/%3E%3Crect x='22' y='6' width='4' height='20' rx='1' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -441,7 +447,7 @@ footer { font-size: 13px; color: var(--ink3); padding: 0 2px; }
       <li>Straty II wojny: 5,6–5,8 mln obywateli, w tym ok. 3 mln Żydów (<a href="https://dzieje.pl/node/19273">IPN za dzieje.pl</a>).</li>
     </ul>
   </section>
-  <footer>Model edukacyjny, stan danych: listopad 2026. Link w pasku adresu zapamiętuje wybrany profil. Kod i dane: <a href="https://github.com/312rkc/pokolenia">github.com/312rkc/pokolenia</a>.</footer>
+  <footer>Model edukacyjny, stan danych: listopad 2026. Link w pasku adresu zapamiętuje wybrany profil. Kod i dane: <a href="https://github.com/312rkc/pokolenia">github.com/312rkc/pokolenia</a>. Statystyki odwiedzin: <a href="https://umami.is/">Umami</a>, bez cookies i bez danych osobowych.</footer>
 </div>
 <div class="modal" id="cardModal" hidden role="dialog" aria-modal="true" aria-labelledby="cardH">
   <div class="modal-box">
@@ -453,6 +459,7 @@ footer { font-size: 13px; color: var(--ink3); padding: 0 2px; }
 <div id="tip" hidden></div>
 <script src="src/series.js"></script>
 <script src="src/model.js"></script>
+<script src="src/analytics.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>
