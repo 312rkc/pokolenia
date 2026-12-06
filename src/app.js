@@ -87,6 +87,7 @@ function buildControls() {
   $('#makeCard').addEventListener('click', makeCard);
   $('#cardClose').addEventListener('click', closeCard);
   $('#cardDl').addEventListener('click', e => {
+    stats.event('karta-pobrana', { profil: profileHash(), rocznik: state.by });
     if (!dlCap || !cardBlob) return; // zwykły link do pobrania
     e.preventDefault();
     dlCap.save({ filename: `los-rocznika-${profileHash()}.png`, data: cardBlob })
@@ -111,7 +112,7 @@ function fixRegion() {
     state.reg = 'dls';
   }
 }
-function setState(patch) { Object.assign(state, patch); fixRegion(); renderAll(); }
+function setState(patch) { Object.assign(state, patch); fixRegion(); renderAll(); stats.profileSettled(state); }
 
 function syncControls() {
   $('#by').value = state.by; $('#byNum').value = state.by;
@@ -464,8 +465,10 @@ function addProfile(pr) {
   saved.push({ ...pr, slot });
   updateQuickButtons(); renderCompare();
 }
-function addToCompare() { addProfile({ by: state.by, reg: state.reg, set: state.set, sex: state.sex, tag: 'Twój wybór z ' + state.by }); }
+function addToCompare() { stats.event('porownanie', { typ: 'własny wybór' }); addProfile({ by: state.by, reg: state.reg, set: state.set, sex: state.sex, tag: 'Twój wybór z ' + state.by }); }
+const CMP_STAT = { parents: 'rodzice', grand: 'dziadkowie', children: 'dzieci', place: 'miasto/wieś', sex: 'druga płeć', region: 'inny region' };
 function quickCompare(kind, arg) {
+  stats.event('porownanie', { typ: CMP_STAT[kind] || kind });
   const b = { by: state.by, reg: state.reg, set: state.set, sex: state.sex };
   if (REL[kind]) { const r = relative(kind); if (!r) return; Object.assign(b, r); }
   if (kind === 'place') { b.set = state.set === 'duze' ? 'wies' : 'duze'; b.tag = state.set === 'duze' ? 'Wieś' : 'Duże miasto'; }
@@ -494,6 +497,7 @@ const profileHash = () => `p-${state.by}-${state.reg}-${state.set}-${state.sex}`
 const profileLink = () => PUBLIC_URL + '#' + profileHash();
 async function copyLink() {
   const link = profileLink(), st = $('#shareStatus');
+  stats.event('kopiuj-link', stats.profileData(state));
   try { await navigator.clipboard.writeText(link); st.innerHTML = 'Skopiowano link do tego profilu.'; }
   catch (e) { st.innerHTML = `Skopiuj link ręcznie: <input id="linkBox" readonly value="${esc(link)}" aria-label="Link do profilu">`; const i = $('#linkBox'); i.focus(); i.select(); }
 }
@@ -504,6 +508,7 @@ function wrapText(ctx, text, maxW) {
 }
 async function makeCard() {
   const p = currentProfile; if (!p) return;
+  stats.event('karta-png', stats.profileData(state));
   try { await Promise.all(['800 160px Archivo', '700 40px Archivo', '600 26px "IBM Plex Sans"', '400 24px "IBM Plex Sans"'].map(f => document.fonts.load(f))); } catch (e) { /* czcionki zastępcze */ }
   const W = 1200, H = 630, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
@@ -581,8 +586,12 @@ function renderMethodWeights() {
 
 /* ---------- Start ---------- */
 buildControls();
-readHash();
+const fromLink = readHash();
 fixRegion();
 renderAll();
+/* Statystyki: odsłona, wejście z linku do profilu (ktoś udostępnił wynik) i zasięg przewijania */
+stats.pageview();
+if (fromLink) stats.event('wejscie-z-linku', stats.profileData(state));
+stats.watchSections(new Map([[$('#cmpH'), 'porównanie'], [$('#shareH'), 'udostępnij'], [$('#metH'), 'metodologia']]));
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => renderHeat());
 new MutationObserver(() => renderHeat()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

@@ -48,6 +48,25 @@ Wagi zależą od wybranego zestawu („Zrównoważone”, „Edukacja i kariera�
 
 Pełna lista źródeł z linkami jest na stronie.
 
+## Statystyki odwiedzin
+
+Strona liczy odwiedziny przez [Umami Cloud](https://cloud.umami.is) (plan darmowy). Umami nie zapisuje cookies ani niczego innego w przeglądarce, więc strona nie potrzebuje banera zgody. Konfiguracja jest w `src/analytics.js` (`UMAMI_ID`); skrypt ładuje się tylko na `pokolenia.roszakrafal.pl`.
+
+Zdarzenia (Umami → Events, z właściwościami):
+
+| Zdarzenie | Kiedy | Właściwości |
+|---|---|---|
+| `wejscie-z-linku` | wejście z linku do profilu (`#p-…`), czyli najczęściej z udostępnienia | profil, rocznik, dekada, region, miejscowość, płeć |
+| `profil` | wybrany profil, 3 s po ostatniej zmianie; najwyżej 3 na wizytę (`nr` 1 to zwykle własny rocznik) | jw. + wagi, nr |
+| `porownanie` | kliknięcie porównania | typ (rodzice, dziadkowie, inny region…) |
+| `karta-png`, `karta-pobrana` | wygenerowanie i pobranie karty wyniku | profil, rocznik… |
+| `kopiuj-link` | skopiowanie linku do profilu | profil, rocznik… |
+| `doczytal` | przewinięcie do sekcji (raz na wizytę) | sekcja: porównanie, udostępnij, metodologia |
+
+Odsłony są wysyłane ręcznie (`data-auto-track="false"`), bo suwak roku zmienia adres przy każdym ruchu. Źródła ruchu z social mediów najlepiej oznaczać parametrami UTM, np. `https://pokolenia.roszakrafal.pl/?utm_source=facebook&utm_medium=social&utm_campaign=start#p-1950-lub-wies-m`.
+
+Własne wizyty: otwórz raz `https://pokolenia.roszakrafal.pl/?nie-licz-mnie` (cofnięcie: `?licz-mnie`). Podgląd zdarzeń w konsoli: `?stats-debug`.
+
 ## Struktura repozytorium
 
 ```
@@ -55,13 +74,15 @@ index.html             strona: układ, style, opis metodologii i źródeł
 src/series.js          szeregi PKB, trwania życia i umieralności dzieci
 src/model.js           dane regionów i obliczenia indeksu (bez DOM)
 src/app.js             interfejs, wykresy, narracja
+src/analytics.js       statystyki odwiedzin (Umami, bez cookies)
+og.png                 obrazek podglądu linku w social mediach (1200×630)
 scripts/prep.py        buduje src/series.js z danych OWID
 scripts/test_model.js  szybki test modelu w Node
 scripts/bundle.py      składa stronę w jeden plik HTML
 CNAME                  domena dla GitHub Pages
 ```
 
-Strona nie wymaga budowania ani bibliotek: GitHub Pages serwuje pliki tak, jak są. Z zewnątrz ładują się tylko czcionki Google Fonts.
+Strona nie wymaga budowania ani bibliotek: GitHub Pages serwuje pliki tak, jak są. Z zewnątrz ładują się tylko czcionki Google Fonts i skrypt statystyk Umami.
 
 ```bash
 node scripts/test_model.js    # tabela wyników modelu dla przykładowych profili
