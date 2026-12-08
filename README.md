@@ -61,8 +61,7 @@ Pełna lista źródeł z linkami jest na stronie.
 
 ## Statystyki odwiedzin
 
-Strona liczy odwiedziny przez [Umami Cloud](https://cloud.umami.is) (plan darmowy). Umami nie zapisuje cookies ani niczego innego w przeglądarce, więc strona nie potrzebuje banera zgody. Konfiguracja jest w `src/analytics.js` (`UMAMI_ID`); skrypt ładuje się tylko na `pokolenia.roszakrafal.pl`.
-
+Strona liczy odwiedziny przez [Umami Cloud](https://cloud.umami.is) (plan darmowy). Umami nie zapisuje cookies ani niczego innego w przeglądarce, więc strona nie potrzebuje banera zgody. 
 Zdarzenia (Umami → Events, z właściwościami):
 
 | Zdarzenie | Kiedy | Właściwości |
@@ -74,9 +73,7 @@ Zdarzenia (Umami → Events, z właściwościami):
 | `kopiuj-link` | skopiowanie linku do profilu | profil, rocznik… |
 | `doczytal` | przewinięcie do sekcji (raz na wizytę) | sekcja: porównanie, udostępnij, metodologia |
 
-Odsłony są wysyłane ręcznie (`data-auto-track="false"`), bo suwak roku zmienia adres przy każdym ruchu. Źródła ruchu z social mediów najlepiej oznaczać parametrami UTM, np. `https://pokolenia.roszakrafal.pl/?utm_source=facebook&utm_medium=social&utm_campaign=start#p-1950-lub-wies-m`.
-
-Własne wizyty: otwórz raz `https://pokolenia.roszakrafal.pl/?nie-licz-mnie` (cofnięcie: `?licz-mnie`). Podgląd zdarzeń w konsoli: `?stats-debug`.
+Odsłony są wysyłane ręcznie (`data-auto-track="false"`), bo suwak roku zmienia adres przy każdym ruchu.
 
 ## Struktura repozytorium
 
