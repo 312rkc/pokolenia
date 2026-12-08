@@ -47,12 +47,13 @@ const stats = (() => {
   function profileData(st) {
     const d = Math.floor(st.by / 10) * 10;
     return {
-      profil: `p-${st.by}-${st.reg}-${st.set}-${st.sex}`,
+      profil: `p-${st.by}-${st.reg}-${st.set}-${st.sex}${st.par && st.par !== 'avg' ? '-' + st.par : ''}`,
       rocznik: st.by,
       dekada: `${d}–${d + 9}`,
       region: REG[st.reg] ? REG[st.reg].name : st.reg,
       miejscowosc: SETTLE[st.set] ? SETTLE[st.set].name : st.set,
       plec: PLEC[st.sex] || st.sex,
+      rodzice: PAR[st.par] ? PAR[st.par].short : 'przeciętna rodzina',
       wagi: PRESETS[st.preset] ? PRESETS[st.preset].name : st.preset
     };
   }

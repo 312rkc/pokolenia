@@ -41,7 +41,7 @@ const GROUPS = [
   ['Ziemie Zachodnie i Północne (od 1945 r.)', ['dls', 'zpm', 'wmz']]
 ];
 
-const state = { by: 1950, reg: 'lub', set: 'wies', sex: 'm', preset: 'bal', bench: 'DE' };
+const state = { by: 1950, reg: 'lub', set: 'wies', sex: 'm', par: 'avg', preset: 'bal', bench: 'DE' };
 const PUBLIC_URL = 'https://pokolenia.roszakrafal.pl/';
 let saved = [];          // profile do porównania (gdy cmpAuto = false)
 let cmpAuto = true;      // na start: rodzice i dziadkowie aktualnego profilu, aktualizowani przy każdej zmianie
@@ -49,13 +49,17 @@ let notice = '';
 
 const g = (m, k, sex = state.sex) => sex === 'k' ? k : m;
 const ageWord = n => { const l = n % 10, h = n % 100; if (n === 1) return 'rok'; if (l >= 2 && l <= 4 && !(h >= 12 && h <= 14)) return 'lata'; return 'lat'; };
-const who = (p) => `${g('Mężczyzna urodzony', 'Kobieta urodzona', p.sex)} w ${p.by} r. ${SETTLE[p.set].loc}, ${REG[p.reg].name} (${REG[p.reg].city})`;
-const shortWho = p => `${p.by}, ${SETTLE[p.set].name}, ${REG[p.reg].name}, ${p.sex === 'k' ? 'K' : 'M'}`;
+const hasPar = x => x && x !== 'avg';
+const who = (p) => `${g('Mężczyzna urodzony', 'Kobieta urodzona', p.sex)} w ${p.by} r. ${SETTLE[p.set].loc}, ${REG[p.reg].name} (${REG[p.reg].city})${hasPar(p.par) ? `, rodzice z wykształceniem ${PAR[p.par].inst}` : ''}`;
+const shortWho = p => `${p.by}, ${SETTLE[p.set].name}, ${REG[p.reg].name}, ${p.sex === 'k' ? 'K' : 'M'}${hasPar(p.par) ? `, rodzice: ${PAR[p.par].short}` : ''}`;
+const pctTxt = x => x < 0.01 ? 'poniżej 1%' : `${fmt(x * 100)}%`;
 
 /* ---------- Kontrolki ---------- */
 function buildControls() {
   const sel = $('#reg');
   sel.innerHTML = GROUPS.map(([lab, ids]) => `<optgroup label="${esc(lab)}">${ids.map(id => `<option value="${id}">${esc(REG[id].name)} · ${esc(REG[id].city)}</option>`).join('')}</optgroup>`).join('');
+  $('#par').innerHTML = Object.entries(PAR).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
+  $('#par').addEventListener('change', e => setState({ par: e.target.value }));
   $('#preset').innerHTML = Object.entries(PRESETS).map(([k, v]) => `<option value="${k}">${esc(v.name)}${k === 'bal' ? ' (domyślne)' : ''}</option>`).join('');
   $('#cmpRegion').addEventListener('change', e => { if (e.target.value) { quickCompare('region', e.target.value); e.target.value = ''; } });
   $('#pbarMinus').addEventListener('click', () => setState({ by: Math.max(BY_MIN, state.by - 1) }));
@@ -121,6 +125,7 @@ function syncControls() {
   sel.value = state.reg;
   document.querySelectorAll('input[name=set]').forEach(r => r.checked = r.value === state.set);
   document.querySelectorAll('input[name=sex]').forEach(r => r.checked = r.value === state.sex);
+  $('#par').value = state.par;
   $('#preset').value = state.preset;
   $('#bench').value = state.bench;
   const n = $('#notice'); n.textContent = notice; n.hidden = !notice;
@@ -128,15 +133,15 @@ function syncControls() {
 
 /* ---------- Adres (#p-1950-lub-wies-m) ---------- */
 function writeHash() {
-  const h = `p-${state.by}-${state.reg}-${state.set}-${state.sex}`;
+  const h = profileHash();
   try { if (location.hash.slice(1) !== h) history.replaceState(null, '', '#' + h); } catch (e) { /* ramka może blokować */ }
 }
 function readHash() {
-  const m = /^#p-(\d{4})-([a-z]{3})-(wies|male|duze)-(k|m)$/.exec(location.hash || '');
+  const m = /^#p-(\d{4})-([a-z]{3})-(wies|male|duze)-(k|m)(?:-(pod|zaw|sre|wyz))?$/.exec(location.hash || '');
   if (!m) return false;
   const by = +m[1];
   if (by < BY_MIN || by > BY_MAX || !REG[m[2]]) return false;
-  Object.assign(state, { by, reg: m[2], set: m[3], sex: m[4] }); fixRegion();
+  Object.assign(state, { by, reg: m[2], set: m[3], sex: m[4], par: m[5] || 'avg' }); fixRegion();
   return true;
 }
 
@@ -156,10 +161,10 @@ function hideTip() { tip().hidden = true; }
 let currentProfile;
 function renderAll() {
   syncControls();
-  const p = profile(state.by, state.reg, state.set, state.sex, state.preset);
+  const p = profile(state.by, state.reg, state.set, state.sex, state.preset, state.par);
   p.reg = state.reg;
   currentProfile = p;
-  renderSummary(p); renderTiles(p); renderMoments(p); renderLife(p); renderGDP(p); renderHeat(); updateQuickButtons(); renderCompare(); renderMethodWeights(); renderBar(p);
+  renderParHint(p); renderSummary(p); renderTiles(p); renderMoments(p); renderLife(p); renderGDP(p); renderHeat(); updateQuickButtons(); renderCompare(); renderMethodWeights(); renderBar(p);
   $('#shareStatus').textContent = '';
   writeHash();
 }
@@ -173,14 +178,20 @@ function animateNumber(el, from, to) {
   const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e); if (k < 1) animId = requestAnimationFrame(step); };
   animId = requestAnimationFrame(step);
 }
+function renderParHint(p) {
+  const d = p.dist;
+  $('#parHint').textContent = hasPar(p.par)
+    ? `Takich rodziców miało ok. ${pctTxt(d[p.par])} dzieci z tego rocznika i miejsca. Liczy się poziom lepiej wykształconego z rodziców.`
+    : `Najwyższe wykształcenie ojca lub matki. Szacunek dla tego rocznika i miejsca: wyższe ${pctTxt(d.wyz)}, średnie ${pctTxt(d.sre)}, zawodowe ${pctTxt(d.zaw)}, podstawowe ${pctTxt(d.pod)}.`;
+}
 function renderBar(p) {
-  $('#pbarWho').textContent = `${p.by} · ${REG[p.reg].name} · ${SETTLE[p.set].name} · ${p.sex === 'k' ? 'K' : 'M'}`;
+  $('#pbarWho').textContent = `${p.by} · ${REG[p.reg].name} · ${SETTLE[p.set].name} · ${p.sex === 'k' ? 'K' : 'M'}${hasPar(p.par) ? ` · rodzice: ${PAR[p.par].short}` : ''}`;
   $('#pbarScore').textContent = `Wynik: ${Math.round(p.index)}/100`;
   $('#pbarMinus').disabled = p.by <= BY_MIN; $('#pbarPlus').disabled = p.by >= BY_MAX;
 }
 function renderSummary(p) {
   const v = Math.round(p.index);
-  const key = `${p.by}-${p.reg}-${p.set}-${p.sex}-${p.presetId}`;
+  const key = `${p.by}-${p.reg}-${p.set}-${p.sex}-${p.par}-${p.presetId}`;
   const el = $('#idx'), dEl = $('#idxDelta');
   if (lastShown != null && key !== lastKey) {
     const d = v - lastShown;
@@ -197,7 +208,7 @@ function renderSummary(p) {
   const rk = rankAmongCohorts(p);
   const r = REG[p.reg];
   const range = r.to ? `1900–${r.to}` : r.from ? `${r.from}–${BY_MAX}` : `${BY_MIN}–${BY_MAX}`;
-  $('#rank').textContent = `Lepiej niż ${rk.pct}% roczników ${range} z tego samego regionu i typu miejscowości.`;
+  $('#rank').textContent = `Lepiej niż ${rk.pct}% roczników ${range} z tego samego regionu i typu miejscowości${hasPar(p.par) ? ' przy takim samym wykształceniu rodziców' : ''}.`;
   const entries = COMP.map(c => [c.k, p.comps[c.k]]);
   const top = entries.reduce((a, b) => b[1] > a[1] ? b : a), low = entries.reduce((a, b) => b[1] < a[1] ? b : a);
   const nm = k => COMP.find(c => c.k === k).name.toLowerCase();
@@ -217,7 +228,7 @@ function renderSummary(p) {
 function renderTiles(p) {
   const nat = p.pNat * 100;
   const tiles = [
-    ['Szansa na dyplom uczelni', `${fmt(p.p * 100, p.p < 0.1 ? 1 : 0)}%`, `średnia rocznika w kraju: ${fmt(nat, nat < 10 ? 1 : 0)}%`],
+    ['Szansa na dyplom uczelni', `${fmt(p.p * 100, p.p < 0.1 ? 1 : 0)}%`, hasPar(p.par) ? `przeciętnie w tym roczniku i miejscu: ${fmt(p.pPlace * 100, p.pPlace < 0.1 ? 1 : 0)}%` : `średnia rocznika w kraju: ${fmt(nat, nat < 10 ? 1 : 0)}%`],
     ['Przeciętne trwanie życia noworodka', `${fmt(p.e0, 1)} lat`, `${g('chłopiec', 'dziewczynka', p.sex)} urodzon${g('y', 'a', p.sex)} w ${p.by} r.${p.by >= 1939 && p.by <= 1945 ? ' (bez umieralności wojennej)' : ''}`],
     ['Umieralność dzieci do 5 lat', p.u5 == null ? 'brak danych' : `${fmt(p.u5)} na 1000`, p.u5 == null ? 'szereg zaczyna się w 1915 r.' : p.by > 2016 ? 'ostatni dostępny rok: 2016' : `w roku urodzenia (${p.by})`],
     (() => { const y30 = p.by + 30, b = gdpBench(state.bench, y30), bn = BENCH[state.bench];
@@ -331,6 +342,14 @@ function renderLife(p) {
   if (p.uYoung != null && p.uYoungN >= 5 && p.uYoung >= 10) notes.push(`Wejście na rynek pracy (18–26 lat, ${Math.max(1990, p.by + 18)}–${p.by + 26}) przy bezrobociu rejestrowanym średnio ${fmt(p.uYoung, 1)}%; szczyt to 20,0% w latach 2002–2003 (GUS). PKB rosło, ale pracy brakowało, więc model odejmuje ${fmt(p.uPen)} pkt w składowej „Gospodarka i praca”.`);
   if (p.by >= 1972 && p.by <= 1992) notes.push('Studia w czasie boomu edukacyjnego: w roku akademickim 2005/06 studiowało rekordowe 1,95 mln osób. Model liczy dostępność dyplomu, a nie jego wartość na rynku pracy, która zależała od kierunku i malała wraz z liczbą absolwentów.');
   if (age(2004) >= 18 && age(2004) <= 40) notes.push(`Wejście do UE w wieku ${age(2004)} lat. Rynki pracy otworzyły najpierw Wielka Brytania, Irlandia i Szwecja. Czasowo za granicą przebywało 1,0 mln Polaków w 2004 r., 2,27 mln w 2007 r. i 2,54 mln w 2017 r. (GUS). Dla wielu z tego pokolenia wyjazd był drogą awansu albo ucieczką przed bezrobociem.`);
+  if (hasPar(p.par)) {
+    const y19 = p.by + 19;
+    if (p.par === 'pod' && p.by <= 1935) notes.push('W rodzinach chłopskich i robotniczych przed wojną dzieci często kończyły naukę po kilku klasach szkoły powszechnej, bo musiały pracować. Szkoła średnia i studia były płatne.');
+    if (p.par === 'wyz' && p.by <= 1945) notes.push('Okupanci celowo niszczyli polską inteligencję, m.in. w egzekucjach 1939–1940 i w Katyniu. Model nie zwiększa z tego powodu ryzyka w składowej Bezpieczeństwo, więc tu wynik może być zawyżony.');
+    if (y19 >= 1948 && y19 <= 1956 && p.par === 'wyz') notes.push('W latach stalinowskich o przyjęciu na studia decydowały też pochodzenie społeczne i postawa polityczna. Pochodzenie inteligenckie bywało przeszkodą, a model zmniejsza w tych latach przewagę dzieci z wykształconych rodzin.');
+    else if (y19 >= 1948 && y19 <= 1989) notes.push('W PRL przy rekrutacji na studia premiowano pochodzenie robotnicze i chłopskie, m.in. dodatkowymi punktami. Model zmniejsza więc w tych latach przewagę dzieci z wykształconych rodzin.');
+    if (y19 >= 1993) notes.push('Po 1989 r. badania nie pokazują wyraźnego słabnięcia związku między wykształceniem rodziców a szansą na studia, choć studiuje znacznie więcej osób.');
+  }
   if (p.by + 45 > NOW) notes.push('Większa część kariery tego rocznika jeszcze się nie wydarzyła. Wynik zależy od założeń prognozy.');
   $('#notes').innerHTML = notes.map(n => `<li>${esc(n)}</li>`).join('');
   $('#notesWrap').hidden = !notes.length;
@@ -420,7 +439,7 @@ function renderHeat() {
     cols.forEach(y => {
       const yy = (r.to && y > r.to) ? null : (r.from && y < r.from) ? (y + 9 >= r.from ? r.from : null) : y;
       if (yy === null) { h += `<div class="hm-c hm-x" aria-label="brak">·</div>`; return; }
-      const v = profile(yy, id, state.set, state.sex, state.preset).index;
+      const v = profile(yy, id, state.set, state.sex, state.preset, state.par).index;
       const { c, dark } = rampColor(v);
       const sel = id === state.reg && decade === y;
       h += `<button class="hm-c hm-v${sel ? ' sel' : ''}${dark ? ' on-dark' : ''}" style="background:${c}" data-y="${yy}" data-r="${id}" aria-label="${esc(r.name)}, ${yy}: ${fmt(v)}">${fmt(v)}</button>`;
@@ -435,7 +454,7 @@ function renderHeat() {
     b.addEventListener('pointermove', e => showTip(`<b>${esc(REG[b.dataset.r].name)}, rocznik ${b.dataset.y}</b><br>Indeks: ${b.textContent} · ${verdict(+b.textContent)}<br><span class="muted">${esc(SETTLE[state.set].name)}, ${state.sex === 'k' ? 'kobieta' : 'mężczyzna'}. Kliknij, aby wybrać.</span>`, e.clientX, e.clientY));
     b.addEventListener('pointerleave', hideTip);
   });
-  $('#heatCap').textContent = `Profil: ${SETTLE[state.set].name}, ${state.sex === 'k' ? 'kobieta' : 'mężczyzna'}, wagi „${PRESETS[state.preset].name}”. Kolumna to rocznik na początku dekady (Ziemie Zachodnie: od 1945).`;
+  $('#heatCap').textContent = `Profil: ${SETTLE[state.set].name}, ${state.sex === 'k' ? 'kobieta' : 'mężczyzna'}${hasPar(state.par) ? `, rodzice z wykształceniem ${PAR[state.par].inst}` : ''}, wagi „${PRESETS[state.preset].name}”. Kolumna to rocznik na początku dekady (Ziemie Zachodnie: od 1945).`;
   const R = isDark() ? RAMP_D : RAMP_L;
   $('#heatLegend').innerHTML = `<span>≤20</span><span class="hm-grad" style="background:linear-gradient(90deg,${R.join(',')})"></span><span>≥90</span>`;
 }
@@ -447,7 +466,7 @@ const REL = { parents: { d: -25, tag: 'Rodzice' }, grand: { d: -50, tag: 'Dziadk
 function relative(kind) {
   const by = state.by + REL[kind].d;
   if (by < BY_MIN || by > BY_MAX) return null;
-  return { by, reg: validReg(state.reg, by), set: state.set, sex: state.sex, tag: REL[kind].tag };
+  return { by, reg: validReg(state.reg, by), set: state.set, sex: state.sex, par: 'avg', tag: REL[kind].tag };
 }
 function autoRelatives() {
   // rodzice i dziadkowie; gdy nie mieszczą się w latach 1900–2010, dzieci i wnuki
@@ -465,15 +484,16 @@ function addProfile(pr) {
   saved.push({ ...pr, slot });
   updateQuickButtons(); renderCompare();
 }
-function addToCompare() { stats.event('porownanie', { typ: 'własny wybór' }); addProfile({ by: state.by, reg: state.reg, set: state.set, sex: state.sex, tag: 'Twój wybór z ' + state.by }); }
-const CMP_STAT = { parents: 'rodzice', grand: 'dziadkowie', children: 'dzieci', place: 'miasto/wieś', sex: 'druga płeć', region: 'inny region' };
+function addToCompare() { stats.event('porownanie', { typ: 'własny wybór' }); addProfile({ by: state.by, reg: state.reg, set: state.set, sex: state.sex, par: state.par, tag: 'Twój wybór z ' + state.by }); }
+const CMP_STAT = { parents: 'rodzice', grand: 'dziadkowie', children: 'dzieci', place: 'miasto/wieś', sex: 'druga płeć', region: 'inny region', paredu: 'wykształcenie rodziców' };
 function quickCompare(kind, arg) {
   stats.event('porownanie', { typ: CMP_STAT[kind] || kind });
-  const b = { by: state.by, reg: state.reg, set: state.set, sex: state.sex };
+  const b = { by: state.by, reg: state.reg, set: state.set, sex: state.sex, par: state.par };
   if (REL[kind]) { const r = relative(kind); if (!r) return; Object.assign(b, r); }
   if (kind === 'place') { b.set = state.set === 'duze' ? 'wies' : 'duze'; b.tag = state.set === 'duze' ? 'Wieś' : 'Duże miasto'; }
   if (kind === 'sex') { b.sex = state.sex === 'k' ? 'm' : 'k'; b.tag = state.sex === 'k' ? 'Mężczyzna' : 'Kobieta'; }
   if (kind === 'region') { b.reg = arg; b.tag = REG[arg].name; }
+  if (kind === 'paredu') { b.par = state.par === 'wyz' ? 'pod' : 'wyz'; b.tag = b.par === 'wyz' ? 'Rodzice z wyższym' : 'Rodzice z podstawowym'; }
   addProfile(b);
 }
 function updateQuickButtons() {
@@ -483,6 +503,7 @@ function updateQuickButtons() {
   const ch = $('[data-quick=children]'), rc = relative('children'); ch.disabled = !rc; ch.textContent = rc ? `Pokolenie dzieci (${rc.by})` : 'Pokolenie dzieci (po 2010)';
   $('[data-quick=place]').textContent = state.set === 'duze' ? 'Ta sama osoba na wsi' : 'Ta sama osoba w dużym mieście';
   $('[data-quick=sex]').textContent = state.sex === 'k' ? 'Mężczyzna z tego rocznika' : 'Kobieta z tego rocznika';
+  $('[data-quick=paredu]').textContent = state.par === 'wyz' ? 'Dziecko rodziców z podstawowym' : 'Dziecko rodziców z wyższym';
   $('#cmpRegion').innerHTML = `<option value="">Ten sam rocznik w innym regionie…</option>` + REGIONS.filter(r => r.id !== state.reg && regionValid(r, state.by)).map(r => `<option value="${r.id}">${esc(r.name)} · ${esc(r.city)}</option>`).join('');
   $('#cmpLead').textContent = cmpAuto
     ? (relative('parents') ? 'Na start porównanie z pokoleniem rodziców i dziadków w tym samym miejscu. Zmienia się razem z twoim wyborem. Twój wybór jest zawsze na niebiesko.' : 'Twój rocznik jest zbyt wczesny na rodziców w danych, więc na start porównanie z pokoleniem dzieci i wnuków. Twój wybór jest zawsze na niebiesko.')
@@ -493,7 +514,7 @@ function updateQuickButtons() {
 /* W przeglądarce karta pobiera się zwykłym linkiem; w podglądzie artefaktu Claude przez jego mechanizm pobierania. */
 let dlCap = null, cardBlob = null;
 try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { dlCap = d; }).catch(() => {}); } catch (e) { /* brak */ }
-const profileHash = () => `p-${state.by}-${state.reg}-${state.set}-${state.sex}`;
+const profileHash = () => `p-${state.by}-${state.reg}-${state.set}-${state.sex}${hasPar(state.par) ? '-' + state.par : ''}`;
 const profileLink = () => PUBLIC_URL + '#' + profileHash();
 async function copyLink() {
   const link = profileLink(), st = $('#shareStatus');
@@ -519,7 +540,9 @@ async function makeCard() {
   const norm = f => { x.font = f; if ('fontStretch' in x) x.fontStretch = 'normal'; };
   norm('600 20px "IBM Plex Sans", sans-serif'); x.fillStyle = C.acc; x.fillText('LOS ROCZNIKA · SZANSE AWANSU W POLSCE 1900–2010', 60, 70);
   norm('600 30px "IBM Plex Sans", sans-serif'); x.fillStyle = C.ink;
-  wrapText(x, who(p), 560).slice(0, 3).forEach((l, i) => x.fillText(l, 60, 122 + i * 40));
+  let wl = wrapText(x, who(p), 560);
+  if (wl.length > 3) { norm('600 26px "IBM Plex Sans", sans-serif'); wl = wrapText(x, who(p), 570); }
+  wl.slice(0, 4).forEach((l, i) => x.fillText(l, 60, 122 + i * (wl.length > 3 ? 36 : 40)));
   cond('800 190px Archivo, "Arial Narrow", sans-serif'); x.fillStyle = C.ink; x.fillText(String(Math.round(p.index)), 54, 420);
   const nw = x.measureText(String(Math.round(p.index))).width;
   norm('600 24px "IBM Plex Sans", sans-serif'); x.fillStyle = C.ink3; x.fillText('/ 100 · indeks szans', 64 + nw, 412);
@@ -550,10 +573,10 @@ function closeCard() { $('#cardModal').hidden = true; $('#makeCard').focus(); }
 function renderCompare() {
   if (cmpAuto) saved = autoRelatives();
   const items = [{ ...state, slot: 1, current: true }, ...saved];
-  const profs = items.map(it => ({ it, p: profile(it.by, it.reg, it.set, it.sex, state.preset) }));
+  const profs = items.map(it => ({ it, p: profile(it.by, it.reg, it.set, it.sex, state.preset, it.par || 'avg') }));
   $('#cmpLegend').innerHTML = profs.map(({ it, p }, i) => `<li><span class="sw" style="background:var(--s${it.slot})"></span><span>${it.current ? '<b>Twój wybór:</b> ' : it.tag ? `<b>${esc(it.tag)}:</b> ` : ''}${esc(shortWho(it))}</span>${it.current ? '' : `<button class="x" data-i="${i - 1}" aria-label="Usuń z porównania">×</button><button class="ld" data-i="${i - 1}">Pokaż</button>`}</li>`).join('');
   $('#cmpLegend').querySelectorAll('.x').forEach(b => b.addEventListener('click', () => { cmpAuto = false; saved.splice(+b.dataset.i, 1); updateQuickButtons(); renderCompare(); }));
-  $('#cmpLegend').querySelectorAll('.ld').forEach(b => b.addEventListener('click', () => { const s = saved[+b.dataset.i]; cmpAuto = false; saved = saved.slice(); setState({ by: s.by, reg: s.reg, set: s.set, sex: s.sex }); }));
+  $('#cmpLegend').querySelectorAll('.ld').forEach(b => b.addEventListener('click', () => { const s = saved[+b.dataset.i]; cmpAuto = false; saved = saved.slice(); setState({ by: s.by, reg: s.reg, set: s.set, sex: s.sex, par: s.par || 'avg' }); }));
   const rows = [{ k: 'idx', name: 'Indeks szans' }, ...COMP];
   const box = $('#cmpSvg'); const W = Math.max(300, box.clientWidth);
   const narrow = W < 520;

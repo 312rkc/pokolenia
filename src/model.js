@@ -118,19 +118,22 @@ const regionValid = (r, by) => !((r.from && by < r.from) || (r.to && by > r.to))
 const PART_W = { rosyjski: 0.25, pruski: 0.35, austriacki: 0.45, 'rosyjski i austriacki': 0.3 };
 
 /* ---------- Szansa na studia i umiejętność czytania ---------- */
-function tertiaryChance(by, regId, set, sex) {
+/* mnożnik regionu dla szans edukacyjnych: przed 1925 r. z umiejętności czytania (1931), od 1950 r. z odsetka osób z dyplomem (NSP 2021) */
+function regEduMult(by, regId) {
   const r = REG[regId];
-  const base = tertNat(by);
-  const fr = interp(FEM, by);
-  const sexAdj = sex === 'k' ? 2 * fr / (1 + fr) : 2 / (1 + fr);
-  const st = interp(SETTLE_T[set], by);
   const litR = 1 - (r.illit31 ? r.illit31.all : 23.1) / 100, litN = 1 - 0.231;
   const mPre = Math.pow(litR / litN, 2);
   const postR = r.after ? REG[r.after] : r;
   const mPost = Math.pow(postR.tert21 / 23.1, 0.7);
-  let mReg;
-  if (r.illit31 === undefined) mReg = mPost;
-  else mReg = by <= 1925 ? mPre : by >= 1950 ? mPost : mPre + (mPost - mPre) * (by - 1925) / 25;
+  if (r.illit31 === undefined) return mPost;
+  return by <= 1925 ? mPre : by >= 1950 ? mPost : mPre + (mPost - mPre) * (by - 1925) / 25;
+}
+function tertiaryChance(by, regId, set, sex) {
+  const base = tertNat(by);
+  const fr = interp(FEM, by);
+  const sexAdj = sex === 'k' ? 2 * fr / (1 + fr) : 2 / (1 + fr);
+  const st = interp(SETTLE_T[set], by);
+  let mReg = regEduMult(by, regId);
   if (set === 'duze') mReg = Math.sqrt(mReg); // efekt metropolii jest już w mnożniku dużego miasta
   return Math.min(0.75, base * sexAdj * st * mReg);
 }
@@ -142,6 +145,64 @@ function illiteracy(by, regId, set, sex) {
   const t = r.illit31, i = sex === 'k' ? 1 : 0;
   const base = set === 'wies' ? t.rural[i] : set === 'male' ? t.town[i] : (t.big ? t.big[i] : t.town[i] * 0.8);
   return Math.min(0.95, base / 100 * interp(ILLIT_F, by));
+}
+
+/* ---------- Wykształcenie rodziców ---------- */
+/* Najwyższe wykształcenie ojca lub matki w latach szkolnych dziecka. Domyślnie „przeciętna rodzina”: wynik dla całego rocznika w danym miejscu. */
+const PAR = {
+  avg: { label: 'Nie wiem / przeciętna rodzina', short: 'przeciętna rodzina' },
+  pod: { label: 'Podstawowe lub niższe', short: 'podstawowe', inst: 'podstawowym lub niższym' },
+  zaw: { label: 'Zasadnicze zawodowe', short: 'zawodowe', inst: 'zasadniczym zawodowym' },
+  sre: { label: 'Średnie (matura)', short: 'średnie', inst: 'średnim' },
+  wyz: { label: 'Wyższe', short: 'wyższe', inst: 'wyższym' }
+};
+const PAR_KEYS = ['pod', 'zaw', 'sre', 'wyz'];
+/* odsetek dzieci, których co najmniej jedno z rodziców miało dany poziom wykształcenia lub wyższy, według roku urodzenia dziecka;
+   szacunek modelu z wykształcenia pokolenia rodziców w spisach (NSP 1931–2021), cały kraj */
+const PAR_GE = {
+  wyz: [[1900, 1], [1920, 1.5], [1935, 2], [1950, 3.5], [1960, 5], [1970, 8], [1980, 12], [1990, 18], [2000, 35], [2010, 50]],
+  sre: [[1900, 4], [1920, 6], [1935, 9], [1950, 14], [1960, 22], [1970, 33], [1980, 45], [1990, 58], [2000, 72], [2010, 82]],
+  zaw: [[1900, 8], [1920, 14], [1935, 20], [1950, 32], [1960, 50], [1970, 68], [1980, 82], [1990, 89], [2000, 93], [2010, 95]]
+};
+/* różnice między wsią i miastem, jako mnożniki szans (odds) względem kraju */
+const PAR_SET = { wies: { wyz: 0.35, sre: 0.6, zaw: 0.75 }, male: { wyz: 1.2, sre: 1.15, zaw: 1.1 }, duze: { wyz: 2.2, sre: 1.6, zaw: 1.5 } };
+/* ilorazy szans względem dzieci rodziców z wykształceniem podstawowym: ukończenie studiów i analfabetyzm (założenie modelu na podstawie badań nierówności edukacyjnych) */
+const PAR_OR_T = { pod: 1, zaw: 1.8, sre: 4.5, wyz: 14 };
+const PAR_OR_L = { pod: 1, zaw: 0.5, sre: 0.15, wyz: 0.05 };
+/* siła dziedziczenia wykształcenia według roku, w którym dziecko kończy 19 lat:
+   silniejsza przed wojną (płatne szkoły średnie i studia), słabsza w PRL (preferencje i punkty za pochodzenie robotnicze i chłopskie), od lat 90. bez wyraźnego trendu */
+const PAR_ERA = [[1938, 1.2], [1946, 1.0], [1950, 0.75], [1956, 0.75], [1960, 0.85], [1989, 0.85], [1993, 1.0]];
+/* zarobki dorosłych dzieci względem rodziców z wykształceniem poniżej średniego: +50% przy rodzicu z dyplomem, +20% przy rodzicach ze średnim
+   (OECD, PIAAC 2022–2023, Polska, 30–54 lata); w PRL różnice płac były mniejsze, przed wojną większe */
+const PAR_INC = { pod: 0.95, zaw: 1.0, sre: 1.2, wyz: 1.5 };
+const PAR_INC_ERA = [[1938, 1.2], [1946, 0.5], [1989, 0.5], [1995, 1.0]];
+
+const logit = q => Math.log(q / (1 - q)), sigm = x => 1 / (1 + Math.exp(-x));
+const oddsScale = (q, k) => sigm(logit(Math.min(0.995, Math.max(0.0005, q))) + Math.log(k));
+function parDist(by, regId, set) {
+  const m = Math.sqrt(regEduMult(by, regId)), s = PAR_SET[set];
+  const w = oddsScale(interp(PAR_GE.wyz, by) / 100, s.wyz * m);
+  const sr = Math.max(w, oddsScale(interp(PAR_GE.sre, by) / 100, s.sre * m));
+  const z = Math.max(sr, oddsScale(interp(PAR_GE.zaw, by) / 100, s.zaw));
+  return { pod: 1 - z, zaw: z - sr, sre: sr - w, wyz: w };
+}
+/* prawdopodobieństwo w grupie k, tak dobrane, żeby średnia ze wszystkich grup dawała pAvg (wynik dla przeciętnej rodziny) */
+function withinGroup(pAvg, dist, lor, k) {
+  if (pAvg <= 0) return 0;
+  if (pAvg >= 1) return 1;
+  let lo = -40, hi = 40;
+  for (let i = 0; i < 60; i++) {
+    const a = (lo + hi) / 2;
+    let s = 0; for (const j of PAR_KEYS) s += dist[j] * sigm(a + lor[j]);
+    if (s > pAvg) hi = a; else lo = a;
+  }
+  return sigm((lo + hi) / 2 + lor[k]);
+}
+function parIncomeMult(par, dist, y) {
+  if (par === 'avg') return 1;
+  const f = interp(PAR_INC_ERA, y);
+  let s = 0; for (const j of PAR_KEYS) s += dist[j] * Math.pow(PAR_INC[j], f);
+  return Math.pow(PAR_INC[par], f) / s;
 }
 
 /* ---------- Wojny i przemoc: roczne natężenie ---------- */
@@ -181,10 +242,10 @@ function openness(y, regId) {
 
 /* ---------- Składowe i indeks ---------- */
 const COMP = [
-  { k: 'E', name: 'Edukacja', desc: 'szansa na dyplom uczelni (70%) i umiejętność czytania (30%)' },
+  { k: 'E', name: 'Edukacja', desc: 'szansa na dyplom uczelni (70%) i umiejętność czytania (30%), z uwzględnieniem wykształcenia rodziców, jeśli je wybrano' },
   { k: 'M', name: 'Awans strukturalny', desc: 'ile przybyło pracy poza rolnictwem i dyplomów w wieku 15–40 lat' },
   { k: 'G', name: 'Gospodarka i praca', desc: 'średni wzrost PKB na osobę w wieku 18–45 lat, pomniejszony o wysokie bezrobocie w wieku 18–26 lat' },
-  { k: 'D', name: 'Dobrobyt', desc: 'poziom PKB na osobę w wieku 20–60 lat, od lat 90. z uwzględnieniem zamożności województwa' },
+  { k: 'D', name: 'Dobrobyt', desc: 'poziom PKB na osobę w wieku 20–60 lat, od lat 90. z uwzględnieniem zamożności województwa; przy wybranym wykształceniu rodziców także różnic w zarobkach' },
   { k: 'B', name: 'Bezpieczeństwo', desc: 'brak wojen, okupacji i terroru w ciągu życia, ważone wiekiem' },
   { k: 'Z', name: 'Zdrowie na starcie', desc: 'przeciętne trwanie życia noworodka w roku urodzenia' },
   { k: 'W', name: 'Swoboda wyboru', desc: 'swoboda wyjazdu (od 2004 r. także do pracy w UE), zrzeszania się i wyboru drogi w wieku 15–45 lat' }
@@ -196,9 +257,18 @@ const PRESETS = {
   wol: { name: 'Wolność wyboru drogi', w: { E: .15, M: .10, G: .10, D: .10, B: .15, Z: .10, W: .30 } }
 };
 
-function profile(by, regId, set, sex, presetId = 'bal') {
-  const p = tertiaryChance(by, regId, set, sex);
-  const lit = 1 - illiteracy(by, regId, set, sex);
+function profile(by, regId, set, sex, presetId = 'bal', par = 'avg') {
+  if (!PAR[par]) par = 'avg';
+  const pPlace = tertiaryChance(by, regId, set, sex);
+  const litPlace = 1 - illiteracy(by, regId, set, sex);
+  const dist = parDist(by, regId, set);
+  let p = pPlace, lit = litPlace;
+  if (par !== 'avg') {
+    const F = interp(PAR_ERA, by + 19), lorT = {}, lorL = {};
+    for (const j of PAR_KEYS) { lorT[j] = F * Math.log(PAR_OR_T[j]); lorL[j] = Math.log(PAR_OR_L[j]); }
+    p = Math.min(0.9, withinGroup(pPlace, dist, lorT, par));
+    lit = 1 - withinGroup(1 - litPlace, dist, lorL, par);
+  }
   const E = clamp(100 * (0.7 * Math.min(1, p / 0.55) + 0.3 * lit));
 
   const dA = Math.max(0, agri(by + 15) - agri(by + 40)) * SETTLE[set].agriW;
@@ -211,7 +281,7 @@ function profile(by, regId, set, sex, presetId = 'bal') {
   const G = clamp((g + 1) / 6 * 100 - uPen);
 
   let s = 0, n = 0;
-  for (let y = by + 20; y <= by + 60; y++) { s += Math.log(gdp(y) * regGdpMult(regId, set, y)); n++; }
+  for (let y = by + 20; y <= by + 60; y++) { s += Math.log(gdp(y) * regGdpMult(regId, set, y) * parIncomeMult(par, dist, y)); n++; }
   const D = clamp((s / n - Math.log(2500)) / (Math.log(40000) - Math.log(2500)) * 100);
 
   const burden = warBurden(by, regId, set, sex);
@@ -232,8 +302,8 @@ function profile(by, regId, set, sex, presetId = 'bal') {
   for (let y = by; y <= Math.min(by + 80, NOW); y++) if (isWarYear(y)) { warYears++; if (y - by >= 15 && y - by <= 35) warYoung++; }
 
   return {
-    by, regId, set, sex, presetId, comps, index: idx,
-    p, pNat: tertNat(by), lit, g, burden, e0: le, u5: u5(by),
+    by, regId, set, sex, presetId, par, comps, index: idx,
+    p, pPlace, pNat: tertNat(by), lit, dist, g, burden, e0: le, u5: u5(by),
     gdp30: gdp(by + 30), gdp30known: by + 30 <= GDP_LAST,
     uYoung: uy ? uy.avg : null, uYoungN: uy ? uy.n : 0, uPen,
     regGdp: regGdpIndex(regionAt(regId, Math.max(by + 30, 1990)).id, set),
@@ -246,7 +316,7 @@ function rankAmongCohorts(prof) {
   const vals = [];
   for (let y = BY_MIN; y <= BY_MAX; y++) {
     if (!regionValid(REG[prof.regId], y)) continue;
-    vals.push(profile(y, prof.regId, prof.set, prof.sex, prof.presetId).index);
+    vals.push(profile(y, prof.regId, prof.set, prof.sex, prof.presetId, prof.par).index);
   }
   const below = vals.filter(v => v < prof.index - 1e-9).length;
   return { pct: Math.round(below / vals.length * 100), n: vals.length };
@@ -260,4 +330,4 @@ function verdict(v) {
   return 'bardzo dobre szanse';
 }
 
-if (typeof module !== 'undefined') module.exports = { profile, rankAmongCohorts, REGIONS, REG, regionValid, gdp, gdpBench, growth, e0, u5, tertNat, agri, tertiaryChance, illiteracy, unemp, verdict, PRESETS, COMP, SETTLE, BENCH };
+if (typeof module !== 'undefined') module.exports = { profile, parDist, PAR, PAR_KEYS, rankAmongCohorts, REGIONS, REG, regionValid, gdp, gdpBench, growth, e0, u5, tertNat, agri, tertiaryChance, illiteracy, unemp, verdict, PRESETS, COMP, SETTLE, BENCH };

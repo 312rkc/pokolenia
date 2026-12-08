@@ -96,6 +96,11 @@ select { width: 100%; font: 500 15px var(--font-b); padding: 9px 10px; border: 1
 .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .seg label:has(input:checked) { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .seg label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: -3px; }
+/* wykształcenie rodziców: opcjonalny wiersz pod czterema polami */
+.par-row { display: grid; gap: 6px 16px; border-top: 1px solid var(--rule); padding-top: 12px; }
+@media (min-width: 900px) { .par-row { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: end; } }
+.par-row .opt { font-weight: 400; color: var(--ink3); }
+.par-hint { font-size: 13.5px; color: var(--ink2); }
 .weights { border-top: 1px solid var(--rule); padding-top: 10px; font-size: 14px; }
 .weights summary { color: var(--ink2); }
 .weights[open] summary { margin-bottom: 10px; }
@@ -317,6 +322,13 @@ footer { font-size: 13px; color: var(--ink3); padding: 0 2px; }
         </div>
       </div>
     </div>
+    <div class="par-row">
+      <div class="fld f-par">
+        <label for="par">Wykształcenie rodziców <span class="opt">(opcjonalnie)</span></label>
+        <select id="par" aria-describedby="parHint"></select>
+      </div>
+      <p class="par-hint" id="parHint"></p>
+    </div>
     <p class="notice" id="notice" hidden></p>
   </section>
 
@@ -379,6 +391,7 @@ footer { font-size: 13px; color: var(--ink3); padding: 0 2px; }
       <button class="btn" type="button" data-quick="parents">Pokolenie rodziców</button>
       <button class="btn" type="button" data-quick="grand">Pokolenie dziadków</button>
       <button class="btn" type="button" data-quick="place">Ta sama osoba w dużym mieście</button>
+      <button class="btn" type="button" data-quick="paredu">Dziecko rodziców z wyższym</button>
     </div>
     <div class="quick" role="group" aria-label="Więcej porównań">
       <span>Więcej:</span>
@@ -404,7 +417,7 @@ footer { font-size: 13px; color: var(--ink3); padding: 0 2px; }
 
   <section class="card method" aria-labelledby="metH">
     <h2 id="metH">Jak to jest policzone</h2>
-    <p>Indeks to model, a nie pomiar losu konkretnej osoby. Opisuje przeciętne warunki, w jakich dorastał i pracował rocznik w danym miejscu: ile było szkół i uczelni, jak szybko rosła gospodarka, czy przyszła wojna. Pochodzenie rodziny, narodowość, wyznanie czy talent zmieniały te szanse bardziej niż cokolwiek innego, a model ich nie widzi.</p>
+    <p>Indeks to model, a nie pomiar losu konkretnej osoby. Opisuje przeciętne warunki, w jakich dorastał i pracował rocznik w danym miejscu: ile było szkół i uczelni, jak szybko rosła gospodarka, czy przyszła wojna. Narodowość, wyznanie, zawód i majątek rodziny czy talent zmieniały te szanse bardzo mocno, a model ich nie widzi. Jeśli wybierzesz wykształcenie rodziców, model uwzględni je w szansie na dyplom i w zarobkach.</p>
     <div class="cols2">
       <div>
         <h3 style="margin-bottom:6px">Siedem składowych (każda 0–100)</h3>
@@ -417,6 +430,14 @@ footer { font-size: 13px; color: var(--ink3); padding: 0 2px; }
           <li><b>Zdrowie na starcie</b>: przeciętne trwanie życia noworodka w roku urodzenia (Gapminder, GUS), z różnicą między płciami.</li>
           <li><b>Swoboda wyboru</b>: uproszczona ocena modelu dla kolejnych okresów ustrojowych: swoboda wyjazdu, zrzeszania się i wyboru zawodu w wieku 15–45 lat. Najwyższa od 2004 r., gdy otworzyły się rynki pracy UE.</li>
         </ul>
+        <h3 style="margin:14px 0 6px">Wykształcenie rodziców (opcjonalnie)</h3>
+        <p>Domyślnie wynik dotyczy przeciętnej rodziny w danym roczniku i miejscu. Po wyborze najwyższego wykształcenia ojca lub matki model zmienia trzy rzeczy, tak żeby średnia ze wszystkich rodzin nadal dawała wynik przeciętnej rodziny:</p>
+        <ul>
+          <li><b>Szansa na dyplom</b>: ilorazy szans względem dzieci rodziców z wykształceniem podstawowym wynoszą 1,8 (zawodowe), 4,5 (średnie) i 14 (wyższe). Przed wojną, gdy szkoły średnie i studia były płatne, efekt jest silniejszy. W PRL, przy preferencjach dla młodzieży robotniczej i chłopskiej, słabszy, najmocniej w latach 1950–1956. Od lat 90. działa w pełni.</li>
+          <li><b>Umiejętność czytania</b> (roczniki sprzed 1935 r.): ryzyko analfabetyzmu × 0,5 (zawodowe), × 0,15 (średnie) i × 0,05 (wyższe) względem dzieci rodziców z podstawowym.</li>
+          <li><b>Dobrobyt</b>: zarobki w dorosłości × 0,95, 1,0, 1,2 i 1,5 od podstawowego do wyższego. Według badania OECD (PIAAC, 2022–2023) Polacy w wieku 30–54 lata z rodzicem z dyplomem zarabiali za godzinę o ok. 50% więcej niż dzieci rodziców bez matury i o ok. 25% więcej niż dzieci rodziców ze średnim. W PRL różnice są o połowę mniejsze, przed wojną większe.</li>
+        </ul>
+        <p>Odsetek rodzin z danym wykształceniem w roczniku i miejscu to szacunek modelu z wykształcenia pokolenia rodziców w spisach powszechnych, z różnicą między wsią i miastem. Ilorazy szans to założenie modelu w skali zgodnej z badaniami nierówności edukacyjnych w Polsce, a nie wynik jednego badania.</p>
       </div>
       <div>
         <h3 style="margin-bottom:6px">Wagi w indeksie</h3>
@@ -429,6 +450,7 @@ footer { font-size: 13px; color: var(--ink3); padding: 0 2px; }
           <li>Regionalny mnożnik Dobrobytu przyjmuje strukturę PKB województw z 2022 r. dla całego okresu od 1990 r. Bezrobocie liczone jest dla całego kraju; nie obejmuje ukrytego bezrobocia w PRL ani przeludnienia wsi w II RP.</li>
           <li>Emigracja po 2004 r. podnosi składową Swoboda wyboru, ale model nie liczy osobno, ilu osobom z danego rocznika wyjazd przyniósł awans.</li>
           <li>PKB 2023–2025 to realna dynamika PKB ogółem według GUS, użyta jako przybliżenie dynamiki na osobę. Od 2026 r. prognoza: 2,5% rocznie do 2035 r., potem 1,5%. Odsetek dyplomów dla roczników po 2000 r. przyjęto na poziomie 47%.</li>
+          <li>Wykształcenie rodziców to tylko jeden wymiar pochodzenia. Model nie widzi zawodu i majątku rodziny, liczby rodzeństwa ani jakości szkoły. Nie uwzględnia też celowego niszczenia polskiej inteligencji przez okupantów.</li>
           <li>Przeciętne trwanie życia noworodka to miara okresowa z roku urodzenia, obejmująca zgony dzieci; nie jest to rzeczywista długość życia rocznika.</li>
         </ul>
       </div>
@@ -444,10 +466,11 @@ footer { font-size: 13px; color: var(--ink3); padding: 0 2px; }
       <li>Studenci: II RP ok. 38–52 tys. (<a href="https://zpe.gov.pl/a/przeczytaj/Dw8agyzaf">ZPE</a>); 0,4 mln w 1990 r., 1,6 mln w 2000 r. (<a href="https://blogs.worldbank.org/en/jobs/poland-s-educational-boom-and-what-it-means-future-employment">Bank Światowy</a>); 1,95 mln w 2005/06 (<a href="https://demagog.org.pl/analizy_i_raporty/szkolnictwo-w-polsce-sprawdzamy-najnowsze-dane-gus/">Demagog za GUS</a>).</li>
       <li>Analfabetyzm 1921 i 1931: <a href="https://delibra.bg.polsl.pl//Content/75635/BCPS-85021_1939_Maly-Rocznik-Statyst.pdf">GUS, Mały Rocznik Statystyczny 1939</a>, tabl. 23 (według płci i wieku) i tabl. 24 (według województw, płci, miast i wsi).</li>
       <li>Struktura zatrudnienia 1921–1995: <a href="https://repozytorium.amu.edu.pl/bitstream/10593/6933/1/12_Alicja_Szuman_Przeobra_enia%20struktury%20spo_eczno-zawodowej_187-202.pdf">A. Szuman, UAM, na podstawie spisów</a>; 2019: 8,7% (<a href="https://bibliotekanauki.pl/chapters/12607394.pdf">Biblioteka Nauki</a>); 2023: 7,6% (<a href="https://zpe.gov.pl/a/struktura-zatrudnienia-i-problem-bezrobocia-w-polsce/Du97R1SFZ">ZPE</a>).</li>
+      <li>Wykształcenie rodziców: zarobki dorosłych według wykształcenia rodziców z badania OECD (O. Causa, M. Nguyen, T. Tanaka; PIAAC 2022–2023), omówionego w <a href="https://www.money.pl/gospodarka/premia-za-wyksztalcenie-rodzicow-w-polsce-to-szczegolnie-wyrazne-ale-sa-zastrzezenia-analiza-7276403997501728a.html">money.pl (2026)</a>; nierówności edukacyjne: <a href="https://pressto.amu.edu.pl/index.php/nsw/article/view/4574/4684">I. Białecki, Nierówności edukacyjne w Polsce</a>, <a href="https://journals.pan.pl//Content/106767/PDF/Studia_Socjologiczne_2019_nr1_s.25_63.pdf">H. Domański, Studia Socjologiczne 2019</a>, <a href="https://jbc.bj.uj.edu.pl/Content/432180/download">H. Domański, wyniki matury a pochodzenie społeczne (IBE)</a>; preferencje za pochodzenie w PRL: <a href="https://rcin.org.pl//Content/59692/PDF/WA303_78900_B155-Polska-T-9-2010_Galaszewska.pdf">D. Gałaszewska-Chilczuk</a>, <a href="https://biblioteka.teatrnn.pl//Content/133020/HM_Holda_Zbigniew_2008_12_19_Punkty_za_pochodzenie.pdf">relacja Z. Hołdy (Brama Grodzka)</a>, A. Zysiak, <i>Punkty za pochodzenie</i> (2016).</li>
       <li>Straty II wojny: 5,6–5,8 mln obywateli, w tym ok. 3 mln Żydów (<a href="https://dzieje.pl/node/19273">IPN za dzieje.pl</a>).</li>
     </ul>
   </section>
-  <footer>Model edukacyjny, stan danych: listopad 2026. Link w pasku adresu zapamiętuje wybrany profil. Kod i dane: <a href="https://github.com/312rkc/pokolenia">github.com/312rkc/pokolenia</a>. Statystyki odwiedzin: <a href="https://umami.is/">Umami</a>, bez cookies i bez danych osobowych.</footer>
+  <footer>Model edukacyjny, stan danych: grudzień 2026. Link w pasku adresu zapamiętuje wybrany profil. Kod i dane: <a href="https://github.com/312rkc/pokolenia">github.com/312rkc/pokolenia</a>. Statystyki odwiedzin: <a href="https://umami.is/">Umami</a>, bez cookies i bez danych osobowych.</footer>
 </div>
 <div class="modal" id="cardModal" hidden role="dialog" aria-modal="true" aria-labelledby="cardH">
   <div class="modal-box">
